@@ -1,0 +1,12 @@
+fastapi[standard]
+numpy
+opencv-python-headless
+PyYAML
+websockets
+pyserial
+python-dotenv
+pydantic-settings
+httpx
+pytest
+pytest-asyncio
+ruff

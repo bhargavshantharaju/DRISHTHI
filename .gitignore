@@ -1,0 +1,50 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Python environments, bytecode, and test/tool caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+
+# Build products
+build/
+**/build/
+firmware/.pio/
+
+# Backups, logs, temporary files, and runtime data
+/backups/
+/logs/
+data/logs/
+data/maps/
+data/experiments/
+**/captures/
+**/recordings/
+*.log
+*.pid
+*.bak
+*.bak-*
+*.pre-*
+*.backup
+*.tmp
+*.swp
+*~
+
+# Generated databases and sensor/camera captures
+*.db
+*.sqlite
+*.sqlite3
+*.avi
+*.mkv
+*.mp4
+*.bag
+*.rosbag
+*.pcap

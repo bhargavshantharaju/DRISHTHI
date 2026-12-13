@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DRISHTI | Rover Perception & Telemetry</title>
+<style>
+  :root {
+    --bg: #0b0c10;
+    --surface: #12141c;
+    --surface-2: #1c2130;
+    --border: #2a2f40;
+    --border-hover: #374151;
+    --text: #c0c0c0;
+    --text-dim: #94a3b8;
+    --text-dimmed: #64748b;
+    --accent: #22d3ee;      /* cyan */
+    --accent-blue: #3b82f6;
+    --success: #16a34a;
+    --success-light: #4ade80;
+    --warning: #f59e0b;
+    --warning-light: #fbbf24;
+    --danger: #dc2626;
+    --danger-light: #f87171;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; height: auto; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  a { color: var(--accent); }
+
+  /* ---------------------------------------------------------------- header */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    font-size: 1.15rem;
+  }
+  .brand .mark {
+    width: 26px; height: 26px;
+    background: var(--bg);
+    border: 2px solid var(--accent);
+    border-radius: 6px;
+    display: grid; place-items: center;
+    font-weight: 800; font-size: 14px; color: var(--accent);
+  }
+  .title { font-size: 1.05rem; letter-spacing: 0.04em; }
+  .title .sub { font-weight: 400; font-size: 0.72rem; color: var(--text-dim); letter-spacing: normal; }
+  .spacer { flex: 1; }
+  .status-row { display: flex; align-items: center; gap: 10px; font-size: 0.78rem; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 9px; border-radius: 10px; font-size: 0.72rem;
+    font-weight: 700; border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text-dim);
+  }
+  .chip .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .chip.on { background: #0b2a1a; border-color: var(--success); color: var(--success-light); }
+  .chip.on .dot { background: var(--success-light); box-shadow: 0 0 8px var(--success-light); }
+  .chip.off { background: #2a0b0b; border-color: var(--danger); color: var(--danger-light); }
+  .chip.off .dot { background: var(--danger-light); }
+  .chip.warn { background: #2a210b; border-color: var(--warning); color: var(--warning-light); }
+  .chip.warn .dot { background: var(--warning-light); }
+  .chip.cal { background: #2a1a0b; border-color: #f97316; color: #fdba74; }
+  .chip.cal .dot { background: #fb923c; }
+  .chip.sim { background: #2a0b2a; border-color: var(--accent-blue); color: #a78bfa; }
+  .chip.sim .dot { background: var(--accent-blue); }
+
+  /* ---------------------------------------------------------------- layout */
+  .wrap { padding: 12px; display: grid; gap: 12px; min-height: calc(100vh - 64px); height: auto; overflow: visible; }
+  .cards { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 10px; }
+  .main { grid-column: 1 / -1; display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panel h2 {
+    margin: 0; padding: 8px 12px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    font-size: 0.82rem;
+    letter-spacing: 0.03em;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .panel h2 .k { color: var(--text-dim); font-weight: 600; text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.05em; }
+  .panel h2 .chip { font-size: 0.68rem; padding: 2px 7px; }
+  .body { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+  .body.grow { flex: 1; min-height: 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; gap: 6px; }
+
+  .stat { display: flex; justify-content: space-between; gap: 8px; font-size: 0.82rem; padding: 3px 0; }
+  .stat .k { color: var(--text-dim); font-size: 0.74rem; white-space: nowrap; }
+  .stat .v { color: var(--text); font-family: var(--mono); font-size: 0.86rem; min-width: 70px; text-align: right; }
+  .stat .v.ok { color: var(--success-light); }
+  .stat .v.warn { color: var(--warning-light); }
+  .stat .v.bad { color: var(--danger-light); }
+  .stat .v.na { color: var(--text-dimmed); }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 9px; font-size: 0.66rem;
+    font-weight: 700; font-family: var(--mono);
+  }
+  .badge.matched { background: #0b2a1a; border: 1px solid var(--success); color: var(--success-light); }
+  .badge.unmatched { background: #2a0b0b; border: 1px solid var(--danger); color: var(--danger-light); }
+  .badge.uncalib { background: #2a1a0b; border: 1px solid #f97316; color: #fdba74; }
+  .badge.stale { background: #2a210b; border: 1px solid var(--warning); color: var(--warning-light); }
+
+  /* camera panel */
+  .cam-wrap { position: relative; width: 100%; aspect-ratio: 4/3; background: #000; border-radius: 6px; overflow: hidden; flex: 1; }
+  .cam-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cam-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.7); color: var(--text-dimmed); font-size: 0.85rem; }
+  .overlay { position: absolute; inset: 0; pointer-events: none; }
+  .det-box { position: absolute; border: 2px solid; border-radius: 4px; }
+  .det-box .lab { position: absolute; top: -17px; left: 0; font-size: 0.62rem; padding: 2px 6px; border-radius: 4px; color: #000; font-weight: 800; white-space: nowrap; }
+
+  /* lidar radar canvas */
+  .lidar-wrap { position: relative; width: 100%; background: #05070a; border-radius: 6px; overflow: hidden; flex: 1; display: flex; align-items: center; justify-content: center; }
+  #lidar { width: 100%; height: 100%; max-height: 360px; display: block; background: #05070a; }
+
+  /* map panel */
+  .map-wrap { position: relative; width: 100%; background: #05070a; border-radius: 6px; overflow: hidden; flex: 1; display: flex; align-items: center; justify-content: center; }
+  #map { width: 100%; height: 100%; max-height: 360px; object-fit: contain; display: block; background: #05070a; }
+  .map-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-dimmed); font-size: 0.85rem; }
+
+  /* tables */
+  table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
+  th { text-align: left; color: var(--text-dim); padding: 5px 7px; border-bottom: 1px solid var(--border); font-size: 0.68rem; letter-spacing: 0.03em; }
+  td { padding: 5px 7px; border-bottom: 1px solid #161a22; vertical-align: middle; }
+  tr:hover { background: var(--surface-2); }
+  td.mono, th.mono { font-family: var(--mono); font-size: 0.74rem; }
+  td.empty { color: var(--text-dimmed); font-style: italic; text-align: center; padding: 16px; }
+
+  /* performance + operator environment */
+  .bottom-grid { display:grid; grid-template-columns:minmax(230px, .72fr) minmax(0, 2.28fr); gap:12px; }
+  .charts { min-width:0; }
+  .performance-layout { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(300px,.95fr); gap:10px; width:100%; align-items:stretch; }
+  .chart-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  .chart-card { background:var(--surface-2); border:1px solid var(--border); border-radius:6px; padding:8px; min-width:0; min-height:116px; }
+  .chart-card canvas { display:block; width:100%; height:76px; }
+  .overall-card { min-height:100%; display:flex; flex-direction:column; }
+  .overall-card canvas { flex:1; min-height:245px; width:100%; height:245px; }
+  .environment-note { color:var(--text-dim); font-size:.72rem; line-height:1.5; }
+
+  /* system health */
+  .health-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .health-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+  .health-item .k { font-size: 0.66rem; color: var(--text-dim); }
+  .health-item .v { font-size: 0.84rem; font-family: var(--mono); margin-top: 2px; }
+
+  /* Bandwidth panel */
+  .bw-panel { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
+  .bw-panel h3 { margin: 0 0 8px 0; font-size: 0.8rem; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+  .bw-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; margin-bottom: 10px; }
+  .profile-toggle { display:flex; gap:6px; flex-wrap:wrap; }
+  .profile-toggle button { border:1px solid var(--border); background:var(--surface); color:var(--text-dim); border-radius:7px; padding:7px 12px; cursor:pointer; font-weight:700; }
+  .profile-toggle button.active { background:#123044; border-color:var(--accent); color:var(--accent); }
+  .profile-toggle button:disabled { opacity:.55; cursor:wait; }
+  .bw-status { font-size:.72rem; color:var(--text-dim); line-height:1.45; }
+  .bw-item { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+  .bw-item .k { font-size: 0.66rem; color: var(--text-dim); }
+  .bw-item .v { font-size: 0.84rem; font-family: var(--mono); margin-top: 2px; }
+  .bw-item .v.ok { color: var(--success-light); }
+  .bw-item .v.warn { color: var(--warning-light); }
+  .bw-item .v.bad { color: var(--danger-light); }
+  .bw-item .v.na { color: var(--text-dimmed); }
+  .bw-bar { background: #0a0c14; border: 1px solid var(--border); border-radius: 6px; height: 10px; overflow: hidden; margin-top: 6px; }
+  .bw-bar-fill { height: 100%; background: var(--success-light); transition: width 0.3s, background-color 0.3s; }
+  .bw-bar-fill.warn { background: var(--warning-light); }
+  .bw-bar-fill.bad { background: var(--danger-light); }
+
+  /* controls */
+  .controls { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; }
+  button {
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    padding: 6px 14px; border-radius: 6px; font-size: 0.8rem; cursor: pointer; font-weight: 600;
+  }
+  button:hover { border-color: var(--border-hover); background: var(--surface-2); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.primary { background: #0b2a1a; border-color: var(--success); color: var(--success-light); }
+  button.primary:hover { background: #0e3a24; }
+  button.danger { background: #2a0b0b; border-color: var(--danger); color: var(--danger-light); }
+  button.danger:hover { background: #330f0f; }
+  button.secondary { background: #1a1f2b; border-color: var(--border); color: var(--text-dim); }
+  .ctrl-label { font-size: 0.72rem; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-right: 8px; }
+  .ctrl-result { font-size: 0.78rem; font-family: var(--mono); color: var(--accent); min-width: 150px; }
+
+  /* hints / muted */
+  .muted { color: var(--text-dimmed); font-size: 0.75rem; }
+  .mono { font-family: var(--mono); }
+  .hint { color: var(--text-dimmed); font-size: 0.72rem; font-style: italic; margin-top: 4px; }
+
+  /* status text colors */
+  .txt-ok { color: var(--success-light); }
+  .txt-warn { color: var(--warning-light); }
+  .txt-bad { color: var(--danger-light); }
+  .txt-na { color: var(--text-dimmed); }
+
+  /* responsive */
+  @media (max-width: 1100px) {
+    .cards { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .main { grid-template-columns: 1fr; }
+    .bottom-grid { grid-template-columns: 1fr; }
+    .performance-layout { grid-template-columns: 1fr; }
+    .health-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .cards { grid-template-columns: 1fr; }
+    .chart-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .health-grid { grid-template-columns: 1fr; }
+    .bw-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .controls { flex-direction: column; align-items: stretch; }
+    .ctrl-result { min-width: auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="mark">D</div>
+    <div class="title">DRISHTI <span class="sub">Rover Perception & Telemetry</span></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="status-row">
+    <div class="chip" id="chipMode">mode: —</div>
+    <div class="chip off" id="chipWS">websocket: disconnected</div>
+    <div class="chip off" id="chipSys">system: stopped</div>
+    <div class="chip" id="chipTs">—</div>
+    <div class="mono muted" id="wsStatus" style="font-size:0.72rem;">connecting…</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- top status cards -->
+  <div class="cards">
+    <div class="panel">
+      <div class="body grow">
+        <div class="stat"><span class="k">LiDAR</span><span class="v mono" id="sLidarMode">—</span></div>
+        <div class="stat"><span class="k">State</span><span class="v" id="sLidarState">—</span></div>
+        <div class="stat"><span class="k">Freq</span><span class="v mono" id="sLidarFreq">— Hz</span></div>
+        <div class="stat"><span class="k">Points</span><span class="v mono" id="sLidarPts">—</span></div>
+        <div class="stat"><span class="k">Nearest</span><span class="v mono" id="sLidarNear">— m</span></div>
+        <div class="stat"><span class="k">Device</span><span class="v mono" id="sLidarDev">—</span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="body grow">
+        <div class="stat"><span class="k">Camera</span><span class="v mono" id="sCamMode">—</span></div>
+        <div class="stat"><span class="k">State</span><span class="v" id="sCamState">—</span></div>
+        <div class="stat"><span class="k">Resolution</span><span class="v mono" id="sCamRes">—</span></div>
+        <div class="stat"><span class="k">Capture FPS</span><span class="v mono" id="sCamFps">—</span></div>
+        <div class="stat"><span class="k">Frame age</span><span class="v mono" id="sCamAge">— s</span></div>
+        <div class="stat"><span class="k">Device</span><span class="v mono" id="sCamDev">—</span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="body grow">
+        <div class="stat"><span class="k">Model</span><span class="v mono" id="sDetModel">—</span></div>
+        <div class="stat"><span class="k">Loaded</span><span class="v" id="sDetLoaded">—</span></div>
+        <div class="stat"><span class="k">Detect FPS</span><span class="v mono" id="sDetFps">—</span></div>
+        <div class="stat"><span class="k">Inference</span><span class="v mono" id="sDetInf">— ms</span></div>
+        <div class="stat"><span class="k">Detections</span><span class="v mono" id="sDetN">—</span></div>
+        <div class="stat"><span class="k">Stale</span><span class="v" id="sDetStale">—</span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="body grow">
+        <div class="stat"><span class="k">Mapper</span><span class="v mono" id="sMapType">—</span></div>
+        <div class="stat"><span class="k">Pose X</span><span class="v mono" id="sMapX">— m</span></div>
+        <div class="stat"><span class="k">Pose Y</span><span class="v mono" id="sMapY">— m</span></div>
+        <div class="stat"><span class="k">Yaw</span><span class="v mono" id="sMapYaw">—&#176;</span></div>
+        <div class="stat"><span class="k">Occupied</span><span class="v mono" id="sMapOcc">—</span></div>
+        <div class="stat"><span class="k">Free</span><span class="v mono" id="sMapFree">—</span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="body grow">
+        <div class="stat"><span class="k">Terrain</span><span class="v mono" id="sTerrainState">—</span></div>
+        <div class="stat"><span class="k">Terrain label</span><span class="v mono" id="sTerrainClass">—</span></div>
+        <div class="stat"><span class="k">Confidence</span><span class="v mono" id="sTerrainConf">—</span></div>
+        <div class="stat"><span class="k">Door state</span><span class="v mono" id="sDoorState">—</span></div>
+        <div class="stat"><span class="k">Detector</span><span class="v mono" id="sDoorSupport">—</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- main visualisations -->
+  <div class="main">
+    <!-- A. camera -->
+    <div class="panel">
+      <h2><span class="k">A. Front camera</span><span class="chip off" id="camStat">off</span></h2>
+      <div class="body grow cam-wrap">
+        <div id="camEmpty" class="cam-empty"><div>No camera frame</div><div class="muted" style="margin-top:4px;">Start perception to view live feed</div></div>
+        <img id="cam" src="" alt="camera preview">
+        <div id="camOverlay" class="overlay"></div>
+      </div>
+      <div class="row">
+        <div class="col">
+          <div class="muted mono" id="camInfo">—</div>
+          <div class="muted" id="camFps">cam: — fps &nbsp;|&nbsp; detect: — fps &nbsp;|&nbsp; inference: — ms</div>
+        </div>
+        <div class="col" style="justify-content:flex-end;">
+          <div class="muted" id="camAge">frame age: — s</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- B. lidar radar -->
+    <div class="panel">
+      <h2><span class="k">B. Live LiDAR</span><span class="chip off" id="lidarStat">off</span></h2>
+      <div class="body grow lidar-wrap">
+        <canvas id="lidar" width="420" height="420"></canvas>
+      </div>
+      <div class="row">
+        <div class="col"><div class="muted mono" id="lidarInfo">points: — &nbsp;|&nbsp; sectors: 36 &nbsp;|&nbsp; clusters: —</div></div>
+        <div class="col" style="justify-content:flex-end;"><div class="muted" id="lidarScale">— m</div></div>
+      </div>
+    </div>
+
+    <!-- C. map -->
+    <div class="panel">
+      <h2><span class="k">C. 2D Occupancy map</span><span class="chip off" id="mapStat">off</span></h2>
+      <div class="body grow map-wrap">
+        <div id="mapEmpty" class="map-empty"><div>No map data</div><div class="muted" style="margin-top:4px;">Local ICP mapping, not globally corrected</div></div>
+        <img id="map" src="" alt="occupancy map">
+      </div>
+      <div class="row">
+        <div class="col"><div class="muted mono" id="mapInfo">pose: — &nbsp;|&nbsp; cells: —</div></div>
+        <div class="col" style="justify-content:flex-end;">
+          <button class="secondary" id="btnSaveMap" style="padding:4px 10px;font-size:0.72rem;">Save map</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- objects table -->
+  <div class="panel">
+    <h2><span class="k">D. Detected objects</span></h2>
+    <div class="body grow" style="align-items:flex-start;">
+      <div style="overflow:auto;width:100%;max-height:220px;">
+        <table>
+          <thead><tr>
+            <th class="mono">Track</th>
+            <th class="mono">Object</th>
+            <th>Conf.</th>
+            <th class="mono">BBox (px)</th>
+            <th class="mono">LiDAR dist.</th>
+            <th class="mono">Cluster</th>
+            <th class="mono">Support.</th>
+            <th>Association</th>
+            <th class="mono">Frame age</th>
+            <th class="mono">Time</th>
+          </tr></thead>
+          <tbody id="objTable"></tbody>
+        </table>
+      </div>
+      <div class="muted" style="margin-top:6px;">Distances are shown only when a measured LiDAR association is available. A missing match is not treated as a distance estimate.</div>
+    </div>
+  </div>
+
+  <!-- terrain/environment status + performance -->
+  <div class="bottom-grid">
+    <div class="panel">
+      <h2><span class="k">E. Terrain &amp; door recognition</span><span class="chip warn" id="environmentStat">model status</span></h2>
+      <div class="body grow">
+        <div class="stat"><span class="k">Terrain model</span><span class="v mono" id="envTerrainModel">—</span></div>
+        <div class="stat"><span class="k">Terrain class</span><span class="v mono" id="envTerrainClass">—</span></div>
+        <div class="stat"><span class="k">Terrain confidence</span><span class="v mono" id="envTerrainConfidence">—</span></div>
+        <div class="stat"><span class="k">Closed-door state</span><span class="v mono" id="envDoorState">—</span></div>
+        <div class="stat"><span class="k">Door detector</span><span class="v mono" id="envDoorDetector">—</span></div>
+        <div class="environment-note" id="envNote">Terrain and door labels are shown only when a supporting model is available.</div>
+      </div>
+    </div>
+
+    <div class="panel charts">
+      <h2><span class="k">F. Performance</span><span class="chip on" id="chartStatus">live sampling · 1 Hz</span></h2>
+      <div class="body grow">
+        <div class="performance-layout">
+          <div class="chart-metrics">
+            <div class="chart-card"><div class="muted mono" style="font-size:.68rem;margin-bottom:6px;">Camera FPS</div><canvas id="chartCamFps"></canvas></div>
+            <div class="chart-card"><div class="muted mono" style="font-size:.68rem;margin-bottom:6px;">Detection FPS</div><canvas id="chartDetFps"></canvas></div>
+            <div class="chart-card"><div class="muted mono" style="font-size:.68rem;margin-bottom:6px;">LiDAR Hz</div><canvas id="chartLidarHz"></canvas></div>
+            <div class="chart-card"><div class="muted mono" style="font-size:.68rem;margin-bottom:6px;">Inference ms</div><canvas id="chartInfMs"></canvas></div>
+            <div class="chart-card"><div class="muted mono" style="font-size:.68rem;margin-bottom:6px;">Frame age s</div><canvas id="chartAge"></canvas></div>
+            <div class="chart-card"><div class="muted mono" style="font-size:.68rem;margin-bottom:6px;">CPU %</div><canvas id="chartCpu"></canvas></div>
+            <div class="chart-card"><div class="muted mono" style="font-size:.68rem;margin-bottom:6px;">Memory %</div><canvas id="chartMem"></canvas></div>
+            <div class="chart-card"><div class="muted mono" style="font-size:.68rem;margin-bottom:6px;">Wi-Fi TX kbps</div><canvas id="chartBwUp"></canvas></div>
+            <div class="chart-card"><div class="muted mono" style="font-size:.68rem;margin-bottom:6px;">Wi-Fi RX kbps</div><canvas id="chartBwDown"></canvas></div>
+          </div>
+          <div class="chart-card overall-card">
+            <div class="row" style="justify-content:space-between;margin-bottom:5px;">
+              <div class="muted mono" style="font-size:.72rem;">Overall network throughput</div>
+              <div class="muted" style="font-size:.66rem;">TX / RX · last 60 s</div>
+            </div>
+            <div class="row" style="gap:12px;font-size:.68rem;margin-bottom:5px;">
+              <span style="color:var(--accent);">● TX <b id="overallTxNow">—</b></span>
+              <span style="color:var(--accent-blue);">● RX <b id="overallRxNow">—</b></span>
+              <span class="muted">Cap <b id="overallCap">uncapped</b></span>
+            </div>
+            <canvas id="chartOverallBandwidth"></canvas>
+            <div class="muted" style="font-size:.66rem;">Measured from Linux network-interface byte counters; includes all traffic on the selected interface.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- system health -->
+  <div class="panel">
+    <h2><span class="k">G. System health</span></h2>
+    <div class="body grow" style="align-items:flex-start;">
+      <div class="health-grid">
+        <div class="health-item"><div class="k">CPU</div><div class="v mono" id="hCpu">— %</div></div>
+        <div class="health-item"><div class="k">Memory</div><div class="v mono" id="hMem">— %</div></div>
+        <div class="health-item"><div class="k">Temperature</div><div class="v mono" id="hTemp">— °C</div></div>
+        <div class="health-item"><div class="k">Uptime</div><div class="v mono" id="hUp">— s</div></div>
+        <div class="health-item"><div class="k">API</div><div class="v mono ok" id="hApi">online</div></div>
+        <div class="health-item"><div class="k">Dropped frames</div><div class="v mono" id="hDropped">—</div></div>
+        <div class="health-item"><div class="k">Queue depth</div><div class="v mono" id="hQueue">—</div></div>
+        <div class="health-item"><div class="k">Dropped detections</div><div class="v mono" id="hDroppedDet">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AWARE Link live network panel -->
+  <div class="panel bw-panel">
+    <h2><span class="k">H. AWARE Link · live network</span><span class="chip warn" id="bwLinkStatus">sampling</span></h2>
+    <div class="bw-grid">
+      <div class="bw-item"><div class="k">Interface</div><div class="v mono" id="bwInterface">—</div></div>
+      <div class="bw-item"><div class="k">Wi-Fi signal</div><div class="v mono" id="bwRssi">— dBm</div></div>
+      <div class="bw-item"><div class="k">TX PHY rate</div><div class="v mono" id="bwTxPhy">— Mbps</div></div>
+      <div class="bw-item"><div class="k">RX PHY rate</div><div class="v mono" id="bwRxPhy">— Mbps</div></div>
+      <div class="bw-item"><div class="k">Actual TX throughput</div><div class="v mono" id="bwUpLink">—</div></div>
+      <div class="bw-item"><div class="k">Actual RX throughput</div><div class="v mono" id="bwDownLink">—</div></div>
+      <div class="bw-item"><div class="k">Gateway RTT</div><div class="v mono" id="bwRtt">— ms</div></div>
+      <div class="bw-item"><div class="k">Packet loss</div><div class="v mono" id="bwLoss">— %</div></div>
+    </div>
+    <div class="bw-bar"><div class="bw-bar-fill" id="bwBar" style="width:0%"></div></div>
+    <div class="row" style="justify-content:space-between;margin-top:5px;">
+      <span class="bw-status" id="bwCapStatus">No egress rate profile applied.</span>
+      <span class="bw-status" id="bwAppCounters">Application counters: C1 — · C2 — · C3 —</span>
+    </div>
+    <div class="bw-panel" style="margin-top:10px;">
+      <h3 style="margin-bottom:8px;">Outbound bandwidth profile</h3>
+      <div class="profile-toggle" id="bwProfileToggle">
+        <button type="button" data-profile="normal">1 Mbps</button>
+        <button type="button" data-profile="balanced">750 kbps</button>
+        <button type="button" data-profile="degraded">500 kbps</button>
+        <button type="button" data-profile="emergency">250 kbps</button>
+        <button type="button" data-profile="uncapped">No cap</button>
+      </div>
+      <div class="row" style="margin-top:9px;gap:16px;">
+        <span class="ctrl-label">Selected</span><b class="mono" id="bwProfActive">Uncapped</b>
+        <span class="ctrl-label">Target TX</span><b class="mono" id="bwProfCap">—</b>
+        <span class="ctrl-label">Shaper</span><b class="mono" id="bwProfState">Checking…</b>
+        <span class="ctrl-result" id="bwProfResult">Reading interface…</span>
+      </div>
+      <div class="bw-status" style="margin-top:7px;">Profiles apply a Linux traffic-control limit to Pi outbound traffic on the detected interface. Incoming traffic is measured but not capped. Interface rates include SSH, dashboard, ESP32 and other system traffic. These are local test profiles, not a declaration of competition compliance.</div>
+    </div>
+    <div class="row" style="margin-top:9px;gap:16px;flex-wrap:wrap;">
+      <span class="bw-status">Predicted capacity: <b id="bwPredCap">—</b></span>
+      <span class="bw-status">Congestion risk: <b id="bwPredRisk">—</b></span>
+      <span class="bw-status">Signal confidence: <b id="bwPredConf">—</b></span>
+      <span class="bw-status">Video: <b id="bwVidSettings">—</b></span>
+    </div>
+  </div>
+
+  <!-- controls -->
+  <div class="panel controls">
+    <span class="ctrl-label">System controls</span>
+    <button class="primary" id="btnStart">Start perception</button>
+    <button class="danger" id="btnStop">Stop perception</button>
+    <button class="secondary" id="btnRefresh">Reconnect WS</button>
+    <span class="ctrl-result" id="ctrlResult">Idle</span>
+  </div>
+</div>
+
+<script>
+'use strict';
+const API = window.location.origin;
+const WS_URL = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws/perception`;
+let ws = null;
+let wsReconnectTimer = null;
+let wsConnectAttempts = 0;
+let lastWsMessageAt = 0;
+let snap = null;
+let bwStats = null;
+let sysMetrics = null;
+let charts = {};
+let pollBusy = false;
+let mapBusy = false;
+let mapHasImage = false;
+let lastMapRefreshAt = 0;
+const CHART_AGE = 60;
+
+const $ = id => document.getElementById(id);
+const num = (v, d=1) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? '—' : Number(v).toFixed(d);
+const rateText = bps => {
+  if (bps === null || bps === undefined || !Number.isFinite(Number(bps))) return '—';
+  const v = Number(bps);
+  if (v >= 1e6) return (v/1e6).toFixed(2) + ' Mbps';
+  if (v >= 1e3) return (v/1e3).toFixed(1) + ' kbps';
+  return v.toFixed(0) + ' bps';
+};
+function setText(id, value){ const el=$(id); if(el) el.textContent=value; }
+function setChip(id, kind, label){ const el=$(id); if(el){el.className='chip '+kind;el.textContent=label;} }
+function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#fff'; }
+
+class TimeSeries {
+  constructor(canvas, label, color, unit='') {
+    this.canvas=canvas; this.ctx=canvas.getContext('2d'); this.label=label; this.color=color; this.unit=unit; this.points=[];
+    this.resize(); window.addEventListener('resize',()=>this.resize());
+  }
+  resize(){
+    const r=this.canvas.getBoundingClientRect(), dpr=Math.max(1,window.devicePixelRatio||1);
+    this.w=Math.max(120,r.width||180); this.h=Math.max(68,r.height||80);
+    this.canvas.width=Math.round(this.w*dpr); this.canvas.height=Math.round(this.h*dpr);
+    this.ctx.setTransform(dpr,0,0,dpr,0,0); this.draw();
+  }
+  add(value){
+    const t=Date.now(); this.points.push({t,v:(value===null||value===undefined||!Number.isFinite(Number(value)))?null:Number(value)});
+    const cut=t-CHART_AGE*1000; this.points=this.points.filter(p=>p.t>=cut); this.draw();
+  }
+  draw(){
+    const c=this.ctx,w=this.w||180,h=this.h||80; c.clearRect(0,0,w,h);
+    const valid=this.points.filter(p=>p.v!==null);
+    c.strokeStyle='#273244';c.lineWidth=1;
+    for(let i=1;i<=3;i++){const y=10+(h-28)*i/4;c.beginPath();c.moveTo(6,y);c.lineTo(w-6,y);c.stroke();}
+    if(valid.length<2){c.fillStyle='#748196';c.font='11px system-ui';c.textAlign='center';c.fillText(valid.length?'collecting trend…':'waiting for live data',w/2,h/2);return;}
+    let lo=Math.min(...valid.map(p=>p.v)),hi=Math.max(...valid.map(p=>p.v));
+    if(hi-lo<1e-9){const pad=Math.max(1,Math.abs(hi)*.12);lo-=pad;hi+=pad;}else{const pad=(hi-lo)*.12;lo-=pad;hi+=pad;}
+    const t0=Date.now()-CHART_AGE*1000;
+    c.strokeStyle=this.color;c.lineWidth=1.8;c.lineJoin='round';c.beginPath();let begun=false;
+    for(const p of this.points){if(p.v===null){begun=false;continue;}const x=7+(w-14)*(p.t-t0)/(CHART_AGE*1000),y=h-17-(p.v-lo)/(hi-lo)*(h-33);if(!begun){c.moveTo(x,y);begun=true;}else c.lineTo(x,y);}
+    c.stroke();
+    const last=valid[valid.length-1];c.fillStyle=this.color;c.font='11px ui-monospace,monospace';c.textAlign='right';c.fillText(last.v.toFixed(1)+this.unit,w-7,13);
+  }
+}
+
+class OverallBandwidthChart {
+  constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d');this.samples=[];this.resize();window.addEventListener('resize',()=>this.resize());}
+  resize(){const r=this.canvas.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1);this.w=Math.max(240,r.width||360);this.h=Math.max(190,r.height||245);this.canvas.width=Math.round(this.w*dpr);this.canvas.height=Math.round(this.h*dpr);this.ctx.setTransform(dpr,0,0,dpr,0,0);this.draw();}
+  add(tx,rx,cap){const t=Date.now();this.samples.push({t,tx:Number.isFinite(tx)?Math.max(0,tx):null,rx:Number.isFinite(rx)?Math.max(0,rx):null,cap:Number.isFinite(cap)&&cap>0?cap:null});this.samples=this.samples.filter(x=>x.t>=t-CHART_AGE*1000);this.draw();}
+  draw(){
+    const c=this.ctx,w=this.w||360,h=this.h||245;c.clearRect(0,0,w,h);
+    const left=42,right=10,top=20,bottom=24,gw=w-left-right,gh=h-top-bottom;
+    c.font='10px system-ui';c.textAlign='right';c.fillStyle='#91a0b5';
+    const values=this.samples.flatMap(s=>[s.tx,s.rx,s.cap]).filter(v=>v!==null&&Number.isFinite(v));
+    const max=Math.max(1000,...values)*1.12;
+    for(let i=0;i<=4;i++){const y=top+gh*i/4;c.strokeStyle='#273244';c.beginPath();c.moveTo(left,y);c.lineTo(w-right,y);c.stroke();c.fillText(rateText(max*(1-i/4)),left-5,y+3);}
+    const t0=Date.now()-CHART_AGE*1000;
+    const drawLine=(key,color,dash=[])=>{c.strokeStyle=color;c.lineWidth=2;c.setLineDash(dash);c.beginPath();let begun=false;for(const s of this.samples){const v=s[key];if(v===null){begun=false;continue;}const x=left+gw*(s.t-t0)/(CHART_AGE*1000),y=top+gh*(1-v/max);if(!begun){c.moveTo(x,y);begun=true;}else c.lineTo(x,y);}c.stroke();c.setLineDash([]);};
+    drawLine('tx','#22d3ee');drawLine('rx','#60a5fa');
+    const caps=this.samples.filter(s=>s.cap!==null);if(caps.length){const cap=caps[caps.length-1].cap,y=top+gh*(1-Math.min(max,cap)/max);c.strokeStyle='#fbbf24';c.setLineDash([5,4]);c.beginPath();c.moveTo(left,y);c.lineTo(w-right,y);c.stroke();c.setLineDash([]);}
+    c.fillStyle='#91a0b5';c.textAlign='left';c.fillText('60 s ago',left,h-6);c.textAlign='right';c.fillText('now',w-right,h-6);
+  }
+}
+
+function initCharts(){
+  const specs=[
+    ['camFps','chartCamFps','Camera FPS',cssVar('--accent'),' fps'],
+    ['detFps','chartDetFps','Detection FPS',cssVar('--accent-blue'),' fps'],
+    ['lidarHz','chartLidarHz','LiDAR frequency',cssVar('--success-light'),' Hz'],
+    ['infMs','chartInfMs','Inference latency',cssVar('--warning-light'),' ms'],
+    ['frameAge','chartAge','Frame age',cssVar('--danger-light'),' s'],
+    ['cpu','chartCpu','CPU load','#a78bfa',' %'],
+    ['memory','chartMem','Memory load','#f59e0b',' %'],
+    ['tx','chartBwUp','Interface TX',cssVar('--accent'),' kbps'],
+    ['rx','chartBwDown','Interface RX',cssVar('--accent-blue'),' kbps'],
+  ];
+  for(const [key,id,label,color,unit] of specs){const canvas=$(id);if(canvas)charts[key]=new TimeSeries(canvas,label,color,unit);}
+  if($('chartOverallBandwidth')) charts.overall=new OverallBandwidthChart($('chartOverallBandwidth'));
+}
+initCharts();
+
+function drawLidar(s){
+  const lh=s.lidar?.health||{},proc=s.lidar?.processed||{},sectors=proc.sectors||[],clusters=proc.clusters||[];
+  const canvas=$('lidar');if(!canvas)return;const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,cx=w/2,cy=h/2,scale=Math.min(w,h)/18;
+  ctx.clearRect(0,0,w,h);ctx.fillStyle=cssVar('--accent');ctx.beginPath();ctx.arc(cx,cy,6,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='rgba(34,211,238,.16)';ctx.lineWidth=1;[2,4,6,8].forEach(r=>{ctx.beginPath();ctx.arc(cx,cy,r*scale,0,Math.PI*2);ctx.stroke();});
+  for(const sec of sectors){const a=(Number(sec.centre_angle_deg||0)+90)*Math.PI/180;if(!sec.valid||sec.min_distance_m==null){ctx.strokeStyle='#64748b';ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(cx,cy,7.7*scale,a-.15,a+.15);ctx.stroke();ctx.setLineDash([]);continue;}const r=Math.min(8,Number(sec.min_distance_m))*scale;ctx.strokeStyle=sec.state==='blocked'?cssVar('--danger-light'):(sec.state==='caution'?cssVar('--warning-light'):cssVar('--success-light'));ctx.beginPath();ctx.arc(cx,cy,r,a-.15,a+.15);ctx.stroke();}
+  const xs=proc.point_cloud_x||[],ys=proc.point_cloud_y||[];ctx.fillStyle='#64748b';for(let i=0;i<Math.min(xs.length,ys.length);i++){const x=Number(xs[i]),y=Number(ys[i]);if(!Number.isFinite(x)||!Number.isFinite(y))continue;const px=cx-y*scale,py=cy-x*scale;if(px>=0&&px<=w&&py>=0&&py<=h)ctx.fillRect(px,py,1.5,1.5);}
+  for(const cl of clusters){const x=cx-Number(cl.centre_y||0)*scale,y=cy-Number(cl.centre_x||0)*scale;ctx.strokeStyle=cssVar('--accent-blue');ctx.setLineDash([4,3]);ctx.strokeRect(x-7,y-7,14,14);ctx.setLineDash([]);}
+  let nearest=null;for(const sec of sectors){if(sec.valid&&sec.min_distance_m!=null&&(nearest===null||sec.min_distance_m<nearest))nearest=sec.min_distance_m;}
+  setText('sLidarMode',lh.mode||'—');setText('sLidarState',(lh.scanning?'scanning':'idle')+(lh.error?' · '+lh.error:''));$('sLidarState').className=(lh.scanning&&!lh.error)?'v ok':'v bad';
+  setText('sLidarFreq',num(lh.scan_freq_hz,1)+' Hz');setText('sLidarPts',proc.point_count??xs.length);setText('sLidarNear',nearest===null?'—':nearest.toFixed(2)+' m');setText('sLidarDev',proc.device||'—');
+  setChip('lidarStat',lh.scanning&&!lh.error?'on':'off',lh.scanning?'LiDAR live':'LiDAR offline');
+}
+
+function render(s){
+  snap=s||{};const running=!!snap.running;document.title='DRISHTI · '+(running?'running':'stopped');
+  const lh=snap.lidar?.health||{},ch=snap.camera?.health||{},det=snap.detection||{},terrain=snap.terrain||{},mapping=snap.mapping||{};
+  const mode=lh.mode||ch.mode||'—';setChip('chipMode',mode==='real'?'on':'warn','mode: '+String(mode).toUpperCase());setChip('chipSys',running?'on':'off',running?'system: running':'system: stopped');setText('chipTs',new Date().toLocaleTimeString());
+  setChip('camStat',ch.connected&&ch.capturing?'on':'off',ch.capturing?'camera live':'camera offline');
+  setText('sCamMode',ch.mode||'—');setText('sCamState',(ch.capturing?'capturing':'idle')+(ch.error?' · '+ch.error:''));$('sCamState').className=ch.capturing?'v ok':'v bad';setText('sCamRes',ch.width&&ch.height?`${ch.width}×${ch.height}`:'—');setText('sCamFps',num(ch.fps_capture,1));setText('sCamAge',num(det.frame_age_s,2)+' s');setText('sCamDev',ch.device||'—');
+  setText('sDetModel',det.loaded?'MobileNet SSD':'—');setText('sDetLoaded',det.loaded?'yes':'no');$('sDetLoaded').className=det.loaded?'v ok':'v bad';setText('sDetFps',num(det.detection_fps,2));setText('sDetInf',num(det.avg_inference_ms,0)+' ms');setText('sDetN',(det.detections||[]).length);setText('sDetStale',det.stale?'yes':'no');$('sDetStale').className=det.stale?'v warn':'v ok';
+  const pose=mapping.pose||{},stats=mapping.stats||{};setText('sMapType','ICP local');setText('sMapX',num(pose.x_m,2)+' m');setText('sMapY',num(pose.y_m,2)+' m');setText('sMapYaw',num(pose.yaw_deg,1)+'°');setText('sMapOcc',stats.occupied_cells??'—');setText('sMapFree',stats.free_cells??'—');
+  const trained=terrain.trained===true;setText('sTerrainState',trained?'available':'not loaded');setText('sTerrainClass',trained?(terrain.class||'—'):'—');setText('sTerrainConf',trained?num(Number(terrain.confidence||0)*100,0)+'%':'—');setText('sDoorState','Not assessed');setText('sDoorSupport','No door class');
+  setText('envTerrainModel',trained?'loaded':'not loaded');setText('envTerrainClass',trained?(terrain.class||'—'):'No terrain label');setText('envTerrainConfidence',trained?num(Number(terrain.confidence||0)*100,0)+'%':'—');
+  const detClasses=(det.detections||[]).map(d=>String(d.class_name||'').toLowerCase());const doorCandidates=detClasses.filter(n=>['door','closed door','open door','closed_door','open_door'].includes(n));
+  setText('envDoorState',doorCandidates.length?'Door object detected':'Not assessed');setText('envDoorDetector',doorCandidates.length?'Detected class':'Model has no door class');
+  setChip('environmentStat',trained?'on':'warn',trained?'terrain model ready':'terrain model unavailable');
+  setText('envNote',trained?'Terrain label is provided by the loaded terrain model. Door state is only reported when a door-specific class is available.':'This source bundle has no trained terrain model. The current MobileNet SSD label set does not include doors, so open/closed door state cannot be inferred.');
+
+  // Live camera MJPEG: set src once; snapshots never re-open the stream.
+  const cam=$('cam'),empty=$('camEmpty'),overlay=$('camOverlay'),cameraActive=ch.connected===true&&ch.capturing===true;
+  const streamUrl=API+'/api/v1/perception/camera/stream';
+  if(cameraActive){empty.style.display='none';cam.style.display='block';if(cam.dataset.streamUrl!==streamUrl){cam.dataset.streamUrl=streamUrl;cam.src=streamUrl;cam.onerror=()=>{cam.style.display='none';empty.style.display='flex';empty.firstElementChild.textContent='Camera stream unavailable';};}}
+  else{empty.style.display='flex';cam.style.display='none';if(cam.dataset.streamUrl){cam.removeAttribute('src');delete cam.dataset.streamUrl;}}
+  overlay.innerHTML='';const dets=det.detections||[];const frameAge=det.frame_age_s;
+  setText('camInfo',(ch.width&&ch.height?`${ch.width}×${ch.height}`:'—')+` · detect ${num(det.detection_fps,1)} fps · ${num(det.avg_inference_ms,0)} ms`);setText('camAge','frame age: '+num(frameAge,2)+' s'+(det.stale?' · stale':''));
+  if(cameraActive&&cam.complete&&cam.naturalWidth&&ch.width&&ch.height){const sx=(cam.clientWidth||480)/ch.width,sy=(cam.clientHeight||360)/ch.height;for(const d of dets){if(!Array.isArray(d.bbox)||d.bbox.length<4)continue;const la=d.lidar_association||{},matched=la.matched===true,b=d.bbox,box=document.createElement('div');box.className='det-box';box.style.borderColor=matched?cssVar('--accent'):'#64748b';box.style.left=(b[0]*sx)+'px';box.style.top=(b[1]*sy)+'px';box.style.width=((b[2]-b[0])*sx)+'px';box.style.height=((b[3]-b[1])*sy)+'px';const label=document.createElement('div');label.className='lab';label.style.background=matched?cssVar('--accent'):'#64748b';label.textContent=(d.track_id!==undefined?'#'+d.track_id+' ':'')+String(d.class_name||'object').toUpperCase()+' '+(Number(d.confidence||0)*100).toFixed(0)+'%'+(matched&&la.distance_m!=null?' · '+Number(la.distance_m).toFixed(2)+' m':'');box.appendChild(label);overlay.appendChild(box);}}
+
+  drawLidar(snap);
+  const mstats=mapping.stats||{};const updates=Number(mstats.updates||0);setChip('mapStat',updates>0?'on':(running?'warn':'off'),updates>0?'map live':(running?'map waiting':'map off'));
+  setText('mapInfo',`pose (${num(pose.x_m,2)}, ${num(pose.y_m,2)} m) · yaw ${num(pose.yaw_deg,1)}° · occupied ${mstats.occupied_cells??'—'} · free ${mstats.free_cells??'—'}`);
+  if(!running&&!mapHasImage){$('mapEmpty').style.display='flex';}
+
+  const tbody=$('objTable');tbody.innerHTML='';
+  if(!dets.length){const tr=document.createElement('tr');tr.innerHTML='<td class="empty" colspan="10">No objects detected.</td>';tbody.appendChild(tr);}
+  else for(const d of dets){const la=d.lidar_association||{},matched=la.matched===true,tr=document.createElement('tr'),age=det.frame_age_s!=null?Number(det.frame_age_s).toFixed(2):'—';
+    const assoc=matched?'<span class="badge matched">LiDAR match</span>':'<span class="badge unmatched">No match</span>';
+    tr.innerHTML='<td class="mono">'+(d.track_id??'—')+'</td><td class="mono">'+(d.class_name||'—')+'</td><td>'+num(Number(d.confidence||0)*100,0)+'%</td><td class="mono">'+(Array.isArray(d.bbox)?d.bbox.join(','):'—')+'</td><td class="mono '+(matched?'ok':'na')+'">'+(matched&&la.distance_m!=null?num(la.distance_m,2)+' m':'—')+'</td><td class="mono">'+(la.cluster_id??'—')+'</td><td class="mono">'+(la.supporting_points??'—')+'</td><td>'+assoc+'</td><td class="mono">'+age+' s</td><td class="mono muted">'+(d.stamp_ms?new Date(d.stamp_ms).toLocaleTimeString():'—')+'</td>';tbody.appendChild(tr);}
+  setText('hDropped',det.dropped_frames??'—');setText('hQueue',det.queue_depth??'—');setText('hDroppedDet',det.dropped_detections??'—');
+  $('btnStart').disabled=running;$('btnStop').disabled=!running;$('btnSaveMap').disabled=!running;
+}
+
+async function refreshMapImage(){
+  if(mapBusy||!snap?.running)return;const now=Date.now();if(now-lastMapRefreshAt<1300)return;mapBusy=true;lastMapRefreshAt=now;
+  const probe=new Image();const url=API+'/api/v1/perception/map/image?ts='+now;
+  probe.onload=()=>{const img=$('map');img.src=url;img.style.display='block';$('mapEmpty').style.display='none';mapHasImage=true;mapBusy=false;};
+  probe.onerror=()=>{if(!mapHasImage){$('mapEmpty').style.display='flex';$('mapEmpty').firstElementChild.textContent='Map image not available yet';}mapBusy=false;};
+  probe.src=url;
+}
+setInterval(refreshMapImage,1500);
+
+function renderBandwidth(data){
+  if(!data)return;const bm=data.bandwidth_manager||{},net=data.network_monitor||{},iface=net.interface||{},shaper=bm.link_shaper||{};
+  const tx=iface.tx_bps,rx=iface.rx_bps,cap=Number(bm.cap_bps||0),util=cap>0&&Number.isFinite(tx)?Math.min(100,tx/cap*100):null;
+  setText('bwInterface',iface.name||'not found');setText('bwRssi',iface.signal_dbm!=null?num(iface.signal_dbm,0)+' dBm':'not exposed');
+  setText('bwTxPhy',iface.tx_bitrate_mbps!=null?num(iface.tx_bitrate_mbps,1)+' Mbps':'—');setText('bwRxPhy',iface.rx_bitrate_mbps!=null?num(iface.rx_bitrate_mbps,1)+' Mbps':'—');
+  setText('bwUpLink',rateText(tx));setText('bwDownLink',rateText(rx));setText('bwRtt',iface.rtt_ms!=null?num(iface.rtt_ms,1)+' ms':'—');setText('bwLoss',iface.packet_loss_pct!=null?num(iface.packet_loss_pct,1)+' %':'—');
+  const ifaceUp=iface.operstate==='up'&&iface.name;setChip('bwLinkStatus',ifaceUp?'on':'warn',ifaceUp?('link live · '+iface.name):'link unavailable');
+  setText('bwProfActive',({normal:'1 Mbps',balanced:'750 kbps',degraded:'500 kbps',emergency:'250 kbps',uncapped:'No cap',configured:'Configured'})[bm.profile]||bm.profile||'—');
+  setText('bwProfCap',cap>0?rateText(cap):'No cap');
+  setText('bwProfState',shaper.active?'ACTIVE':(shaper.status==='ready'?'READY':(shaper.status||'unavailable')));$('bwProfState').className='mono '+(shaper.active?'v ok':'v warn');
+  const selected=$('bwProfActive').textContent;document.querySelectorAll('#bwProfileToggle button').forEach(b=>b.classList.toggle('active',b.dataset.profile===bm.profile));
+  const status=shaper.active?`Egress cap active on ${shaper.interface}: ${rateText(shaper.rate_bps)} TX.`:(cap>0?`Profile selected (${rateText(cap)}). OS egress shaper not active: ${shaper.detail||shaper.status||'unavailable'}`:'No outbound traffic cap applied.');
+  setText('bwCapStatus',status);setText('bwProfResult',status);
+  const ratePct=util===null?0:util;$('bwBar').style.width=ratePct+'%';$('bwBar').className='bw-bar-fill '+(ratePct>85?'bad':(ratePct>60?'warn':''));
+  const pred=bm.prediction||{};setText('bwPredCap',pred.predicted_capacity_bps!=null?rateText(pred.predicted_capacity_bps):'—');setText('bwPredRisk',pred.congestion_risk!=null?num(pred.congestion_risk*100,0)+'%':'—');setText('bwPredConf',pred.confidence!=null?num(pred.confidence*100,0)+'%':'—');
+  const vs=bm.video_settings||{};setText('bwVidSettings',vs.width&&vs.height?`${vs.width}×${vs.height} · ${num(vs.max_fps,1)} FPS · JPEG ${vs.jpeg_quality??'—'}`:'—');
+  const classes=bm.classes||{};const c1=Number(classes.safety?.bytes_sent||0)+Number(classes.command?.bytes_sent||0),c2=Number(classes.obstacle?.bytes_sent||0)+Number(classes.health?.bytes_sent||0)+Number(classes.detection?.bytes_sent||0)+Number(classes.gnss?.bytes_sent||0)+Number(classes.map?.bytes_sent||0),c3=Number(classes.preview?.bytes_sent||0);
+  setText('bwAppCounters',`Application bytes: C1 ${(c1/1024).toFixed(1)} KiB · C2 ${(c2/1024).toFixed(1)} KiB · C3 ${(c3/1024).toFixed(1)} KiB`);
+  setText('overallTxNow',rateText(tx));setText('overallRxNow',rateText(rx));setText('overallCap',cap>0?rateText(cap):'uncapped');
+}
+
+async function applyBandwidthProfile(profile,button){
+  const buttons=[...document.querySelectorAll('#bwProfileToggle button')];buttons.forEach(b=>b.disabled=true);setText('bwProfResult','Applying '+button.textContent.trim()+'…');
+  try{const r=await fetch(API+'/api/v1/system/bandwidth/profile',{method:'POST',headers:{'Content-Type':'application/json','Cache-Control':'no-store'},body:JSON.stringify({profile}),cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||d.error||`HTTP ${r.status}`);if(d.link_enforcement?.status==='error'||d.link_enforcement?.status==='unavailable')throw new Error(d.link_enforcement.detail||d.link_enforcement.status);setText('bwProfResult',d.link_enforcement?.active?`Applied ${rateText(d.cap_bps)} outbound TX cap.`:'Outbound cap cleared.');await pollMetrics();}
+  catch(e){setText('bwProfResult','Could not apply profile: '+e.message);}
+  finally{buttons.forEach(b=>b.disabled=false);}
+}
+document.querySelectorAll('#bwProfileToggle button').forEach(b=>b.addEventListener('click',()=>applyBandwidthProfile(b.dataset.profile,b)));
+
+function samplePerformance(metrics,bw){
+  if(!snap)return;const camera=snap.camera?.health||{},det=snap.detection||{},lidar=snap.lidar?.health||{},iface=bw?.network_monitor?.interface||{};
+  charts.camFps?.add(camera.fps_capture);charts.detFps?.add(det.detection_fps);charts.lidarHz?.add(lidar.scan_freq_hz);charts.infMs?.add(det.avg_inference_ms);charts.frameAge?.add(det.frame_age_s);
+  charts.cpu?.add(metrics?.cpu_percent);charts.memory?.add(metrics?.memory_percent);
+  charts.tx?.add(iface.tx_bps==null?null:iface.tx_bps/1000);charts.rx?.add(iface.rx_bps==null?null:iface.rx_bps/1000);
+  const cap=Number(bw?.bandwidth_manager?.cap_bps||0);charts.overall?.add(iface.tx_bps==null?null:iface.tx_bps/1000,iface.rx_bps==null?null:iface.rx_bps/1000,cap>0?cap/1000:null);
+}
+
+// WebSocket: only one connection at a time, exponential reconnect backoff, and a stale-stream watchdog.
+function scheduleReconnect(){if(wsReconnectTimer)return;const delay=Math.min(15000,1000*Math.pow(2,Math.min(wsConnectAttempts,4)));wsReconnectTimer=setTimeout(()=>{wsReconnectTimer=null;connect();},delay);}
+function connect(force=false){
+  if(wsReconnectTimer){clearTimeout(wsReconnectTimer);wsReconnectTimer=null;}
+  if(ws&&(ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING)){if(!force)return;try{ws.close(1000,'manual reconnect');}catch(_){}ws=null;}
+  wsConnectAttempts++;
+  let socket;try{socket=new WebSocket(WS_URL);ws=socket;}catch(e){setChip('chipWS','off','websocket error');scheduleReconnect();return;}
+  socket.onopen=()=>{if(ws!==socket)return;wsConnectAttempts=0;lastWsMessageAt=Date.now();setChip('chipWS','on','websocket connected');setText('wsStatus','live stream');$('wsStatus').className='v ok';};
+  socket.onmessage=ev=>{if(ws!==socket)return;lastWsMessageAt=Date.now();try{render(JSON.parse(ev.data));setChip('chipWS','on','websocket connected');}catch(e){console.error('Perception snapshot render failed:',e);setText('wsStatus','snapshot render error: '+e.message);$('wsStatus').className='v bad';}};
+  socket.onerror=()=>{if(ws===socket){setText('wsStatus','websocket transport error');$('wsStatus').className='v warn';}};
+  socket.onclose=()=>{if(ws!==socket)return;ws=null;setChip('chipWS','warn','websocket reconnecting');setText('wsStatus','reconnecting…');$('wsStatus').className='v warn';scheduleReconnect();};
+}
+connect();
+setInterval(()=>{if(ws&&ws.readyState===WebSocket.OPEN&&lastWsMessageAt&&Date.now()-lastWsMessageAt>7000){try{ws.close(4000,'no telemetry received for 7s');}catch(_){}}},1000);
+$('btnRefresh').onclick=()=>connect(true);
+
+async function pollMetrics(){
+  if(pollBusy)return;pollBusy=true;
+  try{
+    try{const r=await fetch(API+'/api/v1/system/metrics',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);sysMetrics=await r.json();setText('hCpu',sysMetrics.cpu_percent!=null?num(sysMetrics.cpu_percent,1)+' %':'—');setText('hMem',sysMetrics.memory_percent!=null?num(sysMetrics.memory_percent,1)+' %':'—');setText('hTemp',sysMetrics.temperature_c!=null?num(sysMetrics.temperature_c,1)+' °C':'—');setText('hUp',sysMetrics.uptime_s!=null?Math.floor(sysMetrics.uptime_s)+' s':'—');setText('hApi','online');$('hApi').className='v ok';}catch(e){setText('hApi','offline');$('hApi').className='v bad';}
+    try{const r=await fetch(API+'/api/v1/system/bandwidth',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);bwStats=await r.json();renderBandwidth(bwStats);}catch(e){bwStats=null;setChip('bwLinkStatus','off','link stats unavailable');}
+    samplePerformance(sysMetrics,bwStats);
+  } finally {pollBusy=false;}
+}
+setInterval(pollMetrics,1000);pollMetrics();
+// HTTP snapshot is a low-rate fallback if a WebSocket is temporarily unavailable.
+setInterval(async()=>{if(ws&&ws.readyState===WebSocket.OPEN&&lastWsMessageAt&&Date.now()-lastWsMessageAt<3000)return;try{const r=await fetch(API+'/api/v1/perception/snapshot',{cache:'no-store'});if(r.ok)render(await r.json());}catch(_){}},2500);
+
+async function ctrl(path,method='POST'){
+  const out=$('ctrlResult');out.textContent='requesting…';
+  try{const r=await fetch(API+path,{method,cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||d.error||`HTTP ${r.status}`);out.textContent='OK: '+(d.status||'complete');out.className='ctrl-result ok';}
+  catch(e){out.textContent='Error: '+e.message;out.className='ctrl-result bad';}
+}
+$('btnStart').onclick=()=>ctrl('/api/v1/perception/start');
+$('btnStop').onclick=()=>{if(confirm('Stop perception services?'))ctrl('/api/v1/perception/stop');};
+$('btnSaveMap').onclick=()=>ctrl('/api/v1/perception/map/save');
+render({running:false});
+(async()=>{try{const r=await fetch(API+'/api/v1/perception/snapshot',{cache:'no-store'});if(r.ok)render(await r.json());}catch(e){console.warn('Initial snapshot unavailable:',e);}})();
+window.addEventListener('error',e=>{const msg=e.message||e.error?.message||'unknown';setText('wsStatus','JS error: '+msg.slice(0,70));$('wsStatus').className='v bad';console.error('DRISHTI dashboard error',e);});
+</script>
+
+<!-- DRISHTI_ROVER_CONTROLLER_START -->
+<style>
+#drishti-rover{position:relative;right:auto;bottom:auto;z-index:10;width:calc(100% - 24px);max-height:none;overflow:visible;margin:14px auto 28px;background:#101722;color:#dbe5f1;border:1px solid #344257;border-radius:12px;box-shadow:0 8px 24px #0006;font:13px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+#drishti-rover *{box-sizing:border-box}
+#drishti-rover .rv-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#172235;border-bottom:1px solid #344257;position:sticky;top:0}
+#drishti-rover .rv-title{font-weight:800;letter-spacing:.04em;color:#67e8f9}
+#drishti-rover .rv-grow{flex:1}
+#drishti-rover button{border:1px solid #41536d;background:#243247;color:#e5edf7;border-radius:7px;padding:8px 10px;font:700 12px system-ui;cursor:pointer;touch-action:none;user-select:none}
+#drishti-rover button:disabled{opacity:.35;cursor:not-allowed}
+#drishti-rover .rv-danger{background:#591f29;border-color:#a43b4b;color:#ffe2e5}
+#drishti-rover .rv-good{color:#86efac}#drishti-rover .rv-warn{color:#fcd34d}#drishti-rover .rv-bad{color:#fda4af}
+#drishti-rover .rv-body{padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+#drishti-rover .rv-line{display:flex;justify-content:space-between;gap:8px;align-items:center}
+#drishti-rover .rv-muted{color:#94a3b8;font-size:11px}
+#drishti-rover .rv-chip{border:1px solid #475569;border-radius:999px;padding:3px 8px;font-size:10px;font-weight:800}
+#drishti-rover .rv-box{background:#172235;border:1px solid #31435b;border-radius:8px;padding:8px}
+#drishti-rover .rv-endpoint,#drishti-rover .rv-bench-box{grid-column:1/-1}
+#drishti-rover .rv-endpoint input{flex:1;min-width:180px;background:#0b1220;color:#e5edf7;border:1px solid #41536d;border-radius:7px;padding:8px;font:12px ui-monospace,monospace}
+#drishti-rover .rv-confirm{display:flex;align-items:center;gap:8px;margin-top:8px;color:#cbd5e1;font-size:12px}
+#drishti-rover .rv-confirm input{width:17px;height:17px;accent-color:#22d3ee}
+#drishti-rover .rv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#drishti-rover .rv-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#drishti-rover .rv-drive{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,42px);gap:6px;max-width:220px;margin:0 auto;width:100%}
+#drishti-rover .rv-drive button{font-size:12px;padding:4px}
+#drishti-rover .rv-drive .rv-forward{grid-column:2;grid-row:1}
+#drishti-rover .rv-drive .rv-left{grid-column:1;grid-row:2}
+#drishti-rover .rv-drive .rv-stop{grid-column:2;grid-row:2;background:#71313a;border-color:#bd5362}
+#drishti-rover .rv-drive .rv-right{grid-column:3;grid-row:2}
+#drishti-rover .rv-drive .rv-back{grid-column:2;grid-row:3}
+#drishti-rover input[type=range]{width:100%;accent-color:#22d3ee}
+#drishti-rover .rv-small{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;color:#cbd5e1;overflow-wrap:anywhere}
+#drishti-rover .rv-body>.rv-line:first-child,
+#drishti-rover #rv-speed,
+#drishti-rover #rv-stop-disarm,
+#drishti-rover #rv-message,
+#drishti-rover .rv-body>.rv-muted:last-child{grid-column:1/-1}
+#drishti-rover .rv-drive{grid-column:1;justify-self:center}
+#drishti-rover .rv-actions{grid-column:2;align-self:center}
+@media(max-width:700px){
+  #drishti-rover{width:calc(100% - 16px);margin:8px auto 18px}
+  #drishti-rover .rv-body{grid-template-columns:minmax(0,1fr)}
+  #drishti-rover .rv-body>*{grid-column:1!important}
+}
+</style>
+<aside id="drishti-rover" aria-label="DRISHTI rover controller">
+  <div class="rv-head">
+    <span class="rv-title">DRISHTI ROVER CONTROLLER</span>
+    <span class="rv-grow"></span>
+    <span id="rv-connection" class="rv-chip rv-bad">ESP32 OFFLINE</span>
+    <span id="rv-mode" class="rv-chip rv-warn">BENCH MODE DISABLED</span>
+    <button id="rv-collapse" type="button" aria-expanded="true">−</button>
+  </div>
+  <div class="rv-body" id="rv-body">
+    <div class="rv-box rv-endpoint">
+      <div class="rv-line"><b>ESP32 network endpoint</b><span class="rv-muted">Use the IP printed in ESP32 Serial Monitor</span></div>
+      <div class="rv-line"><input id="rv-url-input" type="text" inputmode="url" placeholder="http://192.168.x.x" aria-label="ESP32 URL"><button type="button" id="rv-save-url">CONNECT</button></div>
+      <div class="rv-muted" id="rv-url-status">Checking configured endpoint…</div>
+    </div>
+    <div class="rv-grid rv-box">
+      <div class="rv-line"><span>Wi-Fi / HTTP</span><b id="rv-connection-state" class="rv-bad">—</b></div>
+      <div class="rv-line"><span>Firmware</span><b id="rv-firmware" class="rv-small">—</b></div>
+      <div class="rv-line"><span>Armed</span><b id="rv-armed" class="rv-warn">—</b></div>
+      <div class="rv-line"><span>Motor output gate</span><b id="rv-output-gate">—</b></div>
+      <div class="rv-line"><span>Watchdog</span><b id="rv-watchdog">—</b></div>
+      <div class="rv-line"><span>IMU</span><b id="rv-imu">—</b></div>
+      <div class="rv-line"><span>Wi-Fi RSSI</span><b id="rv-rssi">—</b></div>
+      <div class="rv-line"><span>Motor PWM L / R</span><b id="rv-pwm">— / —</b></div>
+    </div>
+    <div class="rv-box">
+      <div class="rv-line"><b>IMU telemetry</b><span id="rv-rp" class="rv-small">Roll — · Pitch —</span></div>
+      <div id="rv-imu-values" class="rv-small">Waiting for ESP32 status…</div>
+      <div class="rv-line" style="margin-top:5px"><b>GNSS</b><span id="rv-sats" class="rv-small">—</span></div>
+      <div id="rv-gps-values" class="rv-small">GNSS not reported by current firmware.</div>
+    </div>
+    <div class="rv-box rv-bench-box">
+      <div class="rv-line"><b>Wheels-raised bench control</b><span id="rv-bench-state" class="rv-chip rv-warn">DISABLED</span></div>
+      <label class="rv-confirm"><input id="rv-wheels-raised" type="checkbox"> I confirm the rover is securely supported and all wheels are off the ground.</label>
+      <div class="rv-actions" style="margin-top:8px;">
+        <button type="button" id="rv-enable-bench" disabled>ENABLE BENCH CONTROL</button>
+        <button type="button" id="rv-disable-bench" class="rv-danger" disabled>DISABLE BENCH MODE</button>
+      </div>
+      <div class="rv-muted" style="margin-top:7px;">Bench-only operation · Pi PWM ceiling 45 · hold-to-drive · ESP32 watchdog active. Not a floor-driving release or a physical emergency power cutoff.</div>
+    </div>
+    <div class="rv-line"><b>Manual motion</b><span id="rv-drive-state" class="rv-chip rv-warn">WAITING FOR BENCH ENABLE</span></div>
+    <div class="rv-line"><label for="rv-speed">PWM command</label><b id="rv-speed-label">30 / 45</b></div>
+    <input id="rv-speed" type="range" min="20" max="45" step="5" value="30" disabled>
+    <div class="rv-drive">
+      <button type="button" class="rv-forward" data-drive="forward" disabled>▲</button>
+      <button type="button" class="rv-left" data-drive="left" disabled>◀</button>
+      <button type="button" class="rv-stop" id="rv-stop" title="Send immediate stop">STOP</button>
+      <button type="button" class="rv-right" data-drive="right" disabled>▶</button>
+      <button type="button" class="rv-back" data-drive="back" disabled>▼</button>
+    </div>
+    <div class="rv-actions">
+      <button type="button" id="rv-arm" disabled>ARM</button>
+      <button type="button" id="rv-disarm" disabled>DISARM</button>
+    </div>
+    <button type="button" id="rv-stop-disarm" class="rv-danger">STOP + DISARM</button>
+    <div id="rv-message" class="rv-muted" role="status">Connect the ESP32, confirm wheels raised, and explicitly enable bench control. Nothing arms automatically.</div>
+  </div>
+</aside>
+<script>
+(()=>{
+  'use strict';
+  const root=document.getElementById('drishti-rover'); if(!root)return;
+  const $=id=>document.getElementById(id);
+  let latest=null,lastStatusAt=0,holdTimer=null,activeDrive=null,driveInFlight=false,holdGeneration=0,stopPending=false;
+  const post=async(path,body={})=>{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','Cache-Control':'no-store'},body:JSON.stringify(body),cache:'no-store'});let d={};try{d=await r.json()}catch(_){d={detail:'Non-JSON response'}}if(!r.ok){const msg=d.detail??d.error??('HTTP '+r.status);throw new Error(typeof msg==='string'?msg:JSON.stringify(msg));}return d;};
+  const fmt=(v,n=2)=>Number.isFinite(Number(v))?Number(v).toFixed(n):'—';
+  const setText=(id,value)=>{const e=$(id);if(e)e.textContent=value;};
+  const setState=(id,value,cls)=>{const e=$(id);if(e){e.textContent=value;e.className=cls||'';}};
+  const fresh=()=>latest&&Date.now()-lastStatusAt<3000;
+  const statusObj=()=>latest?.esp32&&typeof latest.esp32==='object'?latest.esp32:null;
+  const benchEnabled=()=>latest?.bench_control_enabled===true;
+  function driveAllowed(){const s=statusObj();return fresh()&&latest.connected===true&&latest.motion_enabled===true&&benchEnabled()&&s&&s.bench_mode===true&&s.motor_outputs_enabled===true&&s.wifi_connected===true&&s.imu?.ok===true&&s.armed===true&&s.watchdog_tripped!==true;}
+  function render(){
+    const s=statusObj(),online=fresh()&&latest?.connected===true;
+    setState('rv-connection',online?'ESP32 ONLINE':'ESP32 OFFLINE',online?'rv-good':'rv-bad');
+    setState('rv-connection-state',online?'HTTP OK':'OFFLINE',online?'rv-good':'rv-bad');
+    setText('rv-url-input',latest?.esp32_url||'');
+    if(document.activeElement!==$('rv-url-input'))$('rv-url-input').value=latest?.esp32_url||'';
+    setText('rv-url-status',online?'ESP32 status is responding.':'Waiting for ESP32; set its current address from Serial Monitor.');
+    const enabled=benchEnabled();setState('rv-mode',enabled?'BENCH CONTROL ENABLED':'BENCH MODE DISABLED',enabled?'rv-good':'rv-warn');
+    setState('rv-bench-state',enabled?'ENABLED':'DISABLED',enabled?'rv-good':'rv-warn');
+    if(!s){['rv-armed','rv-output-gate','rv-watchdog','rv-imu','rv-rssi','rv-pwm'].forEach(id=>setState(id,'—','rv-bad'));setText('rv-firmware','—');setText('rv-rp','Roll — · Pitch —');setText('rv-imu-values',latest?.error||'Waiting for ESP32 status…');setText('rv-gps-values','No ESP32 telemetry received.');setText('rv-sats','—');}
+    else{
+      setText('rv-firmware',s.firmware||'unknown');setState('rv-armed',s.armed?'YES':'NO',s.armed?'rv-good':'rv-warn');setState('rv-output-gate',s.motor_outputs_enabled?'ON':'OFF',s.motor_outputs_enabled?'rv-good':'rv-warn');setState('rv-watchdog',s.watchdog_tripped?'TRIPPED':'OK',s.watchdog_tripped?'rv-bad':'rv-good');setState('rv-imu',s.imu?.ok?'OK':'NOT READY',s.imu?.ok?'rv-good':'rv-warn');setText('rv-rssi',s.rssi_dbm!=null?fmt(s.rssi_dbm,0)+' dBm':'—');setText('rv-pwm',`${s.left_pwm??'—'} / ${s.right_pwm??'—'}`);
+      const imu=s.imu||{};setText('rv-rp',`Roll ${fmt(imu.roll_deg,1)}° · Pitch ${fmt(imu.pitch_deg,1)}°`);setText('rv-imu-values',`Accel g: ${fmt(imu.ax_g,3)}, ${fmt(imu.ay_g,3)}, ${fmt(imu.az_g,3)} · Gyro °/s: ${fmt(imu.gx_dps,1)}, ${fmt(imu.gy_dps,1)}, ${fmt(imu.gz_dps,1)} · ${fmt(imu.temperature_c,1)} °C`);
+      const gps=s.gnss||null;if(gps){setText('rv-sats',`Satellites ${gps.satellites??'—'} · HDOP ${fmt(gps.hdop,1)}`);setText('rv-gps-values',gps.fix?`Lat ${fmt(gps.lat,6)} · Lon ${fmt(gps.lon,6)} · ${fmt(gps.speed_kmph,1)} km/h`:'No valid GNSS fix');}else{setText('rv-sats','GNSS not fitted');setText('rv-gps-values','Current ESP32 firmware does not report GNSS.');}
+    }
+    const canTalk=online&&s?.wifi_connected===true;
+    $('rv-enable-bench').disabled=!(canTalk&&s?.bench_mode===true&&s.motor_outputs_enabled===true&&s.imu?.ok===true&&!enabled&&s.armed!==true&&Number(s.left_pwm||0)===0&&Number(s.right_pwm||0)===0&&$('rv-wheels-raised').checked);
+    $('rv-disable-bench').disabled=!enabled;
+    $('rv-arm').disabled=!(enabled&&canTalk&&s?.bench_mode===true&&s.imu?.ok===true&&s.armed!==true&&s.watchdog_tripped!==true);
+    $('rv-disarm').disabled=!(canTalk&&s?.armed===true);
+    $('rv-speed').disabled=!enabled;
+    root.querySelectorAll('[data-drive]').forEach(b=>b.disabled=!driveAllowed());
+    setState('rv-drive-state',driveAllowed()?'ARMED · HOLD TO DRIVE':(enabled?'BENCH ENABLED · DISARMED':'WAITING FOR BENCH ENABLE'),driveAllowed()?'rv-good':'rv-warn');
+    if(!online)setText('rv-message',latest?.error||'ESP32 unreachable. Set its current IP/hostname above and connect.');
+    else if(s?.bench_mode!==true)setText('rv-message','Connected firmware is not identified as DRISHTI bench firmware; drive remains unavailable.');
+    else if(!enabled)setText('rv-message','ESP32 telemetry is live. Confirm the rover is securely raised, then enable bench control.');
+    else if(!s?.armed)setText('rv-message','Bench mode is enabled. Press ARM explicitly; directional controls are hold-to-drive and limited to 45 PWM.');
+    else if(s.watchdog_tripped)setText('rv-message','ESP32 watchdog is tripped. Stop, inspect the command link, then disarm/reset as supported.');
+    else setText('rv-message','ARMED in wheels-raised bench mode. Release the direction button to send STOP.');
+  }
+  async function poll(){try{const r=await fetch('/api/v1/rover/status',{cache:'no-store'});if(!r.ok)throw new Error('Pi bridge HTTP '+r.status);latest=await r.json();lastStatusAt=Date.now();}catch(e){latest={connected:false,motion_enabled:false,error:e.message,esp32_url:latest?.esp32_url};lastStatusAt=Date.now();}render();}
+  async function sendStop(){if(driveInFlight){stopPending=true;return;}try{await post('/api/v1/rover/stop');setText('rv-message','STOP command acknowledged.');}catch(e){setText('rv-message','STOP request failed: '+e.message);}}
+  async function flushPendingStop(){if(stopPending&&!driveInFlight){stopPending=false;await sendStop();}}
+  function releaseDrive(send=true){if(holdTimer){clearInterval(holdTimer);holdTimer=null;}const was=Boolean(activeDrive);activeDrive=null;holdGeneration++;if(send&&was)sendStop();}
+  async function sendDrive(command,generation){if(generation!==holdGeneration)return;if(!driveAllowed()){releaseDrive(true);return;}if(driveInFlight)return;driveInFlight=true;try{const speed=Number($('rv-speed').value);const [left,right]=command(speed);await post('/api/v1/rover/drive',{left,right});}catch(e){releaseDrive(false);await sendStop();setText('rv-message','Drive command rejected: '+e.message);}finally{driveInFlight=false;await flushPendingStop();}}
+  function beginDrive(name,command){if(!driveAllowed())return;releaseDrive(false);activeDrive=name;const generation=holdGeneration;sendDrive(command,generation);holdTimer=setInterval(()=>sendDrive(command,generation),180);}
+  const commands={forward:v=>[v,v],back:v=>[-v,-v],left:v=>[-v,v],right:v=>[v,-v]};
+  root.querySelectorAll('[data-drive]').forEach(button=>{const name=button.dataset.drive;button.addEventListener('pointerdown',e=>{e.preventDefault();beginDrive(name,commands[name]);});button.addEventListener('contextmenu',e=>e.preventDefault());});
+  document.addEventListener('pointerup',()=>releaseDrive(true),true);document.addEventListener('pointercancel',()=>releaseDrive(true),true);window.addEventListener('blur',()=>releaseDrive(true));document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseDrive(true);});window.addEventListener('beforeunload',()=>{releaseDrive(false);try{fetch('/api/v1/rover/stop',{method:'POST',keepalive:true});}catch(_){}});
+  $('rv-stop').addEventListener('click',()=>{releaseDrive(false);sendStop();});
+  $('rv-stop-disarm').addEventListener('click',async()=>{releaseDrive(false);try{await post('/api/v1/rover/stop');await post('/api/v1/rover/disarm');setText('rv-message','STOP and DISARM sent.');}catch(e){setText('rv-message','STOP/DISARM failed: '+e.message);}await poll();});
+  $('rv-arm').addEventListener('click',async()=>{try{await post('/api/v1/rover/arm');setText('rv-message','ARM command sent.');}catch(e){setText('rv-message','ARM rejected: '+e.message);}await poll();});
+  $('rv-disarm').addEventListener('click',async()=>{releaseDrive(false);try{await post('/api/v1/rover/disarm');setText('rv-message','DISARM sent.');}catch(e){setText('rv-message','DISARM failed: '+e.message);}await poll();});
+  $('rv-wheels-raised').addEventListener('change',render);
+  $('rv-enable-bench').addEventListener('click',async()=>{if(!$('rv-wheels-raised').checked){setText('rv-message','Confirm all wheels are raised before enabling bench control.');return;}try{const r=await post('/api/v1/rover/bench-mode',{enable:true,wheels_raised:true});setText('rv-message',r.note||'Bench control enabled.');}catch(e){setText('rv-message','Could not enable bench control: '+e.message);}await poll();});
+  $('rv-disable-bench').addEventListener('click',async()=>{releaseDrive(false);try{await post('/api/v1/rover/bench-mode',{enable:false});setText('rv-message','Bench control disabled; STOP and DISARM sent.');}catch(e){setText('rv-message','Disable request failed: '+e.message);}await poll();});
+  $('rv-save-url').addEventListener('click',async()=>{const value=$('rv-url-input').value.trim();if(!value)return;setText('rv-url-status','Testing '+value+'…');try{const r=await post('/api/v1/rover/config',{esp32_url:value});setText('rv-url-status','Connected: '+r.esp32_url);}catch(e){setText('rv-url-status','Connection failed: '+e.message);}await poll();});
+  $('rv-speed').addEventListener('input',e=>setText('rv-speed-label',e.target.value+' / 45'));
+  $('rv-collapse').addEventListener('click',()=>{const body=$('rv-body'),hidden=body.hidden;body.hidden=!hidden;$('rv-collapse').textContent=hidden?'−':'+';$('rv-collapse').setAttribute('aria-expanded',String(hidden));});
+  poll();setInterval(poll,1000);
+})();
+</script>
+<!-- DRISHTI_ROVER_CONTROLLER_END -->
+</body>
+</html>

@@ -1,0 +1,29 @@
+[Unit]
+Description=DRISHTI Perception API (FastAPI/Uvicorn)
+Documentation=file:///home/venom/DRISHTI/docs/STARFORGE_DRISHTI_MASTER_HANDOVER.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=venom
+Group=venom
+WorkingDirectory=/home/venom/DRISHTI
+Environment=PYTHONPATH=/home/venom/DRISHTI
+Environment=DRISHTI_ESP32_URL=http://10.247.240.238
+Environment=DRISHTI_ROVER_MOTION_ENABLED=0
+Environment=DRISHTI_AUTO_START_PERCEPTION=1
+ExecStart=/home/venom/DRISHTI/run-api.sh
+# Restart on failure; never restart so fast as to spin on a bad config.
+Restart=on-failure
+RestartSec=5
+StartLimitBurst=5
+StartLimitInterval=60
+# Graceful shutdown: uvicorn handles SIGTERM.
+KillSignal=SIGTERM
+# Logs go to journald; also mirrored to logs/api-server.log by run-api.sh.
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

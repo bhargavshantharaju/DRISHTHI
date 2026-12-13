@@ -1,0 +1,72 @@
+# DRISHTI YDLIDAR X2 LiDAR configuration
+# All values verified against the official YDLidar-SDK parameter table
+# (X2/X2L: TYPE_TRIANGLE, baudrate 115200, SingleChannel=true, SampleRate=3,
+#  range 0.10-8.0 m, scan frequency 4-8 Hz PWM)
+
+device:
+  # Prefer stable /dev/serial/by-id/ path. If none, falls back to fallback_path.
+  # Set a stable device path for this rover, or leave empty to use fallback_path.
+  by_id_path: ""                    # prefix match; set "" to disable
+  fallback_path: "/dev/ttyUSB0"
+  # Simulated/mock mode: uses synthetic scan data for software testing ONLY.
+  # Never enables itself when real hardware is expected. Set true only for
+  # offline development. Real data is ALWAYS preferred when a device exists.
+  simulation_mode: false
+
+serial:
+  baudrate: 115200
+  lidar_type: TYPE_TRIANGLE          # TYPE_TRIANGLE | TYPE_TOF | TYPE_TOF_NET
+  device_type: YDLIDAR_TYPE_SERIAL   # YDLIDAR_TYPE_SERIAL | YDLIDAR_TYPE_TCP | YDLIDAR_TYPE_UDP
+  sample_rate: 3                     # X2 sample rate (k)
+  single_channel: true               # X2 is single-channel
+  support_motor_dtr_ctrl: true       # X2 supports motor DTR control
+  auto_reconnect: true
+
+scan:
+  frequency_hz: 6.0                  # within X2 4-8 Hz PWM range
+  min_angle_deg: -180.0
+  max_angle_deg: 180.0
+  min_range_m: 0.10
+  max_range_m: 8.0
+  intensity: false
+  fixed_resolution: false
+  reversion: false                   # rotate 180
+  inverted: false                    # counter-clockwise positive
+
+# Coordinate convention (documented project-wide):
+#   X = forward, Y = left, positive angle = counter-clockwise,
+#   origin = LiDAR position unless transformed into rover frame.
+mounting:
+  # LiDAR translation relative to rover centre (metres), in rover frame:
+  #   x forward, y left, z up
+  translation_m: [0.0, 0.0, 0.12]
+  # LiDAR yaw rotation relative to rover frame (degrees), CCW positive.
+  # 0 = LiDAR forward aligns with rover forward.
+  yaw_deg: 0.0
+
+filtering:
+  # Reject measurements outside this band regardless of config min/max.
+  min_valid_range_m: 0.10
+  max_valid_range_m: 8.0
+  # Drop points whose intensity is below this (only if intensity enabled).
+  min_intensity: 0.0
+  # Median filter window size (odd). 1 = disabled.
+  median_window: 1
+  # Maximum allowed point-to-point radial jump within a scan (m), to reject spikes.
+  max_spike_jump_m: 0.5
+
+reconnection:
+  # Seconds between reconnect attempts when the device is lost.
+  reconnect_interval_s: 3.0
+  # Maximum consecutive failed initialize() attempts before marking offline.
+  max_init_failures: 5
+  # Seconds to wait after turnOff() before re-initializing.
+  cooldown_s: 1.0
+
+data:
+  # Where raw scan JSONL logs are written.
+  log_dir: "data/logs/lidar"
+  # Log every Nth scan (1 = every scan). Reduces disk use at high rates.
+  log_every_n: 1
+  # Enable/disable recording.
+  enabled: true

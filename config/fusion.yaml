@@ -1,0 +1,37 @@
+# DRISHTI camera-LiDAR sensor fusion configuration
+
+calibration:
+  # Directory containing calibration results.
+  dir: "config/calibration"
+  # Intrinsics file (camera matrix + distortion).
+  intrinsics_file: "camera_intrinsics.json"
+  # Extrinsics file (camera <- LiDAR transform).
+  extrinsics_file: "camera_to_lidar_extrinsics.json"
+  # Whether fusion is considered calibrated.
+  # Set true only after a real calibration has been run and files exist.
+  calibrated: false
+
+association:
+  # Maximum Euclidean distance (m) between a projected LiDAR point and the
+  # nearest point implied by a bounding box to consider them associated.
+  max_association_distance_m: 0.5
+  # Minimum number of LiDAR points that must fall inside a bbox to associate.
+  min_points_in_box: 3
+  # Association confidence floor (0-1). Below this, association is "uncertain".
+  min_confidence: 0.5
+  # Maximum time delta (s) between a camera frame and LiDAR scan to fuse.
+  max_time_delta_s: 0.2
+
+coordinate:
+  # Rover frame convention: X = forward, Y = left, Z = up, yaw = CCW positive.
+  # Camera mounting relative to rover centre (m): [x, y, z]
+  camera_translation_m: [0.15, 0.0, 0.10]
+  camera_yaw_deg: 0.0
+  # LiDAR mounting (mirrors config/lidar.yaml mounting).
+  lidar_translation_m: [0.0, 0.0, 0.12]
+  lidar_yaw_deg: 0.0
+
+output:
+  # Where unified perception JSONL records are written.
+  log_dir: "data/logs/fusion"
+  enabled: true

@@ -1,0 +1,110 @@
+# DRISHTI — Bandwidth-capped teleoperation configuration
+#
+# NOTE: The official STARFORGE 2026 HW-1 bandwidth cap is NOT documented in
+# this repository. All numerical limits below are PLACEHOLDERS intended to be
+# replaced by the operator with the official competition limit. Do not claim
+# compliance with any competition limit until the actual cap is supplied and
+# the system has been tested against it (see docs/PROBLEM_STATEMENT_TRACEABILITY.md).
+#
+# Bandwidth is measured at the application payload level and reported
+# separately from transport/network-layer overhead. Internal Pi<->ESP32 USB
+# serial traffic is accounted separately from the constrained radio link.
+
+budget:
+  # Constrained radio-link bandwidth cap (bits per second).
+  # Set this to the official competition limit once known.
+  # Value 0 disables the cap (measurement-only mode).
+  cap_bps: 0
+
+  # Burst allowance (bits) for the token bucket. Allows short bursts above
+  # the sustained rate while enforcing the long-term average.
+  burst_bps: 0
+
+  # Direction accounting: "uplink" (Pi -> ground station), "downlink"
+  # (ground station -> Pi), or "both".
+  tracked_directions: ["uplink", "downlink"]
+
+# Telemetry message classes in priority order (highest first).
+# Safety-critical traffic is never starved by optional video/debug traffic.
+classes:
+  - name: safety
+    # E-stop, deadman, drive-command watchdog, fault.
+    priority: 0
+    # Guaranteed minimum share of budget (bits per second). 0 = best-effort.
+    guaranteed_bps: 0
+    # Maximum rate this class may consume (bits per second). 0 = unlimited.
+    max_bps: 0
+  - name: command
+    # Drive commands (linear/angular velocity, seq, timestamp, validity).
+    priority: 1
+    guaranteed_bps: 0
+    max_bps: 0
+  - name: obstacle
+    # Critical obstacle telemetry (36-sector distances, nearest obstacle).
+    priority: 2
+    guaranteed_bps: 0
+    max_bps: 0
+  - name: health
+    # Rover health and motion state (IMU, CPU, memory, temperature).
+    priority: 3
+    guaranteed_bps: 0
+    max_bps: 0
+  - name: detection
+    # Compact object detections (class, track ID, confidence, position).
+    priority: 4
+    guaranteed_bps: 0
+    max_bps: 0
+  - name: gnss
+    # GNSS position record (lat, lon, speed, course, fix quality).
+    priority: 5
+    guaranteed_bps: 0
+    max_bps: 0
+  - name: map
+    # Compact map summaries / occupancy deltas.
+    priority: 6
+    guaranteed_bps: 0
+    max_bps: 0
+  - name: preview
+    # Optional camera preview (JPEG). Suppressed first under load.
+    priority: 7
+    guaranteed_bps: 0
+    max_bps: 0
+  - name: debug
+    # Debugging and diagnostics. Suppressed under load.
+    priority: 8
+    guaranteed_bps: 0
+    max_bps: 0
+
+# Compact telemetry reporting rates (Hz). 0 = disabled.
+telemetry_rates:
+  lidar_sectors_hz: 10.0
+  obstacle_clusters_hz: 5.0
+  object_detections_hz: 5.0
+  imu_hz: 10.0
+  gnss_hz: 1.0
+  health_hz: 1.0
+  map_summary_hz: 0.5
+
+# Camera preview settings (configurable; counted in budget).
+preview:
+  enabled: false
+  width: 320
+  height: 240
+  jpeg_quality: 40
+  max_fps: 5.0
+
+# Drive command settings.
+command:
+  # Command update rate (Hz).
+  rate_hz: 10.0
+  # Watchdog timeout (seconds). Motors stop if no valid command received.
+  watchdog_timeout_s: 1.0
+  # Command TTL (seconds). Commands older than this are rejected.
+  ttl_s: 0.5
+
+# Measurement interfaces.
+interfaces:
+  # Constrained radio-link interface (e.g. wlan0, eth0). Set "" to auto-detect.
+  radio_interface: ""
+  # Internal Pi<->ESP32 serial device (accounted separately).
+  serial_device: ""

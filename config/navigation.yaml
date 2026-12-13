@@ -1,0 +1,45 @@
+# DRISHTI navigation-assistance configuration
+# Output-only: suggestions only, NO motor commands.
+
+# Occupancy grid
+grid:
+  resolution_m: 0.05          # ~5 cm cells
+  width_m: 10.0               # map half-width  => total 20 m
+  height_m: 10.0              # map half-height => total 20 m
+  # Cells with occupancy probability above this are "occupied".
+  occupied_threshold: 0.65
+  # Cells below this are "free".
+  free_threshold: 0.35
+  # Log-odds increment for an occupied hit / free miss.
+  hit_odds: 0.6
+  miss_odds: 0.3
+  # Maximum log-odds value (clamp).
+  max_odds: 5.0
+
+# Sector analysis (36 sectors of 10 degrees each)
+sectors:
+  count: 36
+  # A sector is "blocked" if the nearest obstacle is closer than this (m).
+  blocked_distance_m: 1.0
+  # A sector is "caution" if the nearest obstacle is closer than this (m).
+  caution_distance_m: 2.0
+  # Treat unknown/no-return sectors as blocked (safety default).
+  treat_unknown_as_blocked: true
+
+# Corridor / free-direction detection
+corridor:
+  # Minimum contiguous angular width (degrees) to call a direction a corridor.
+  min_width_deg: 30.0
+  # Minimum clearance distance (m) for a direction to be considered clear.
+  min_clearance_m: 1.0
+  # Preferred forward cone half-angle (degrees) around rover heading (0 deg).
+  forward_cone_half_angle_deg: 45.0
+
+# Associated object display
+object:
+  # Show associated camera objects within this distance (m) in nav output.
+  max_display_distance_m: 5.0
+
+update:
+  # How often navigation assistance is recomputed (Hz).
+  rate_hz: 10.0

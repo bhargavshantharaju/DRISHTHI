@@ -1,0 +1,64 @@
+# DRISHTI USB webcam configuration
+# Verified against actual Lenovo FHD Webcam (17ef:4831) capabilities:
+#   MJPG/YUYV 640x480 @ 30,25,20,15,10,5 fps
+
+device:
+  # Stable device path. Prefer /dev/v4l/by-id/ when available; otherwise /dev/videoN.
+  path: "/dev/video0"
+  # Fallback device paths tried when the primary path is unavailable
+  # (e.g. after a USB re-enumeration the same camera may appear on /dev/video1).
+  fallback_paths: ["/dev/video1"]
+  # Simulated/mock mode: generates synthetic frames for offline testing ONLY.
+  simulation_mode: false
+
+video:
+  width: 640
+  height: 480
+  fps: 30
+  fourcc: "MJPG"        # MJPG | YUYV
+  # V4L2 backend: cv2.CAP_V4L2
+  backend: "V4L2"
+
+controls:
+  # These are "where supported" — ignored silently if the camera does not expose them.
+  exposure_auto: 1      # 1=auto, 3=manual (V4L2)
+  exposure_absolute: 150
+  brightness: 128
+  contrast: 128
+  saturation: 128
+  gain: 0               # 0 = auto
+
+reconnection:
+  # Seconds between reconnect attempts when the camera is lost.
+  reconnect_interval_s: 3.0
+  # Max consecutive failed frame reads before attempting reconnect.
+  max_frame_failures: 10
+  # Seconds to wait after releasing before re-opening.
+  cooldown_s: 1.0
+
+data:
+  # Where captured sample frames and diagnostics are written.
+  log_dir: "data/logs/camera"
+  # Save every Nth frame (1 = every frame). Set 0 to disable frame saving.
+  save_every_n: 0
+  enabled: false
+
+# Dashboard preview settings (bandwidth-capped teleoperation).
+preview:
+  # Compressed preview resolution sent over WebSocket (0 = disable preview).
+  width: 320
+  height: 240
+  jpeg_quality: 40
+  # Max preview frames per second sent to the dashboard.
+  max_fps: 10
+
+# Frame freshness / pipeline behaviour.
+freshness:
+  # Maximum acceptable age (seconds) of a detection's source frame before it
+  # is considered "stale" and shown as such on the dashboard.
+  stale_frame_threshold_s: 0.5
+  # Detection input queue: keep only the newest N frames. Older frames are
+  # dropped so inference always runs on the most recent image.
+  detection_queue_maxlen: 1
+  # Camera frame queue (unconsumed frames dropped): keep only newest N.
+  camera_queue_maxlen: 1

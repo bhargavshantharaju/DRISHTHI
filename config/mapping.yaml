@@ -1,0 +1,44 @@
+# DRISHTI 2D occupancy-grid mapping / local SLAM configuration
+
+grid:
+  resolution_m: 0.05
+  width_m: 10.0
+  height_m: 10.0
+  occupied_threshold: 0.65
+  free_threshold: 0.35
+  hit_odds: 0.6
+  miss_odds: 0.3
+  max_odds: 5.0
+
+scan_matching:
+  # Method: "icp" (point-to-point ICP) or "none" (local map only, no alignment).
+  method: "icp"
+  # Maximum ICP correspondence distance (m).
+  max_correspondence_distance_m: 0.3
+  # ICP maximum iterations per scan pair.
+  max_iterations: 50
+  # ICP convergence tolerance (m).
+  convergence_tolerance_m: 0.005
+  # Maximum allowed relative pose change between scans (m) — above this,
+  # the scan match is rejected as likely drift/failure.
+  max_reasonable_motion_m: 0.5
+  # Maximum allowed rotation between scans (deg).
+  max_reasonable_rotation_deg: 20.0
+
+pose:
+  # Initial rover pose [x_m, y_m, yaw_deg].
+  initial_pose: [0.0, 0.0, 0.0]
+  # Report scan-matching drift per scan pair.
+  report_drift: true
+
+map:
+  # Directory for saved maps.
+  dir: "data/maps"
+  # Auto-save interval (seconds). 0 = disabled.
+  auto_save_interval_s: 30.0
+  # File formats: "png", "json", "both".
+  export_format: "both"
+
+# Limitation notice (documented): without wheel odometry / IMU, pose estimation
+# relies solely on scan-to-scan ICP matching and will drift over time. The
+# system is a LOCAL mapper, not global SLAM. Global correction is not available.
